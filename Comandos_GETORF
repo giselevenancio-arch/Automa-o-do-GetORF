@@ -1,0 +1,52 @@
+Comandos a serem executados no terminal: 
+Sistema operacional do computador: Ubuntu 
+1. Instalar o EMBOSS:
+sudo apt update
+sudo apt install emboss
+
+2. Confirmar se o GETORF funciona:
+getorf -help
+
+3. Busque sua pasta contendo seus clusters para análise: 
+cd ~/"Área de Trabalho"/Nome/da sua pasta
+pwd
+ls | head
+
+4. Comando para limpar arquivos repetidos: 
+cat > limpa.sh <<'EOF'
+#!/bin/bash
+f="$1"; cl=$(basename "$f" .txt | tr ' ' '_')
+tr -d '\r' < "$f" | awk -v cl="$cl" '
+  /^>/ { n=substr($0,2); sub(/[ \t]+$/,"",n)
+         if (n=="Contig1") set++
+         print ">" cl "_S" set "_" n; next }
+  /^[ACGTNacgtn]+[ \t]*$/ { if (set) print; next }
+'
+EOF
+chmod +x limpa.sh
+
+5. Escolha um cluster para executar um teste, neste caso, escolhi o CL8:
+./limpa.sh "CL 08/Cluster 8.txt" > teste.fasta
+ls -l teste.fasta
+grep -c '>' teste.fasta
+head -3 teste.fasta
+
+6. Utilizo em minhas análises apenas as ORFs que contem número de aminoácidos > ou = 100, logo executo este comando para selecionar apenas ORFs com esses tamanhos: 
+getorf -sequence teste.fasta -outseq teste_orfs.fasta -minsize 300 -find 0 
+Caso apareca ORFs < 100 aa, execute: 
+awk 'BEGIN{RS=">";ORS=""} NR>1{n=split($0,a,"\n"); s=""; for(i=2;i<=n;i++) s=s a[i]; if(length(s)>=100) print ">"$0}' teste_orfs.fasta > teste_orfs_100aa.fasta
+grep -c '>' teste_orfs.fasta teste_orfs_100aa.fasta
+Após executar, cconfirme se o menor número é 100: 
+awk '/^>/{if(n)print n; n=0; next}{n+=length($0)}END{print n}' teste_orfs_100aa.fasta | sort -n | head -3 
+
+Até aqui você aprendeu a indentificar ORFs em apenas um cluster, mas é possível realizarmos esse trabalho em todos os clusters de uma vez: 
+1. Una todos os contigs de todos os clusters: 
+for f in */Cluster*.txt; do ./limpa.sh "$f"; done > todos_contigs.fasta
+grep -c '>' todos_contigs.fasta
+grep '>' todos_contigs.fasta | sort | uniq -d
+
+2. Execute o GetOrf com os parametros: 
+getorf -sequence todos_contigs.fasta -outseq todos_orfs.fasta -minsize 300 -find 0
+awk 'BEGIN{RS=">";ORS=""} NR>1{n=split($0,a,"\n"); s=""; for(i=2;i<=n;i++) s=s a[i]; if(length(s)>=100) print ">"$0}' todos_orfs.fasta > todos_orfs_100aa.fasta
+grep -c '>' todos_orfs.fasta todos_orfs_100aa.fasta
+O resultado é um arquivo em TXT dentro da sua pasta selecionado com o nome: "todos_orfs_100aa.fasta"
